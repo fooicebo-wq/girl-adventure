@@ -361,6 +361,7 @@ class Game3D {
 
     setupTitleScene() {
         this.clearWorld();
+        this.camYaw = 0; this.camFollowT = 0;
         const lv = buildLevelData(1);
         this.applyStageAtmosphere(lv.theme);
         const sc = buildStageScenery(lv);
@@ -433,6 +434,8 @@ class Game3D {
         p.invT = 0; p.safeT = 0; p.hurtT = 0; p.spinT = 0; p.landT = 0; p.shotT = 0;
         p.chargeT = 0; p.shotCd = 0; p.superT = 0; p.cheer = false; p.closeUp = false; p.faceHoldT = 0;
         p.lastSafe = { x: 0, y: 0.2, z: -2.0 };
+        p.inputRefYaw = 0; p.stickRef = null;
+        this.camYaw = 0; this.camFollowT = 0;
         p.speechT = 0;
 
         this.qgirl.setWeapon(p.currentWeapon);
@@ -1241,7 +1244,7 @@ class Game3D {
         S.t += dt;
         const ending = S.t > S.dur - 0.45;
         // 轉身面向鏡頭；最後 0.45 秒轉回原本的方向、鏡頭也拉回去
-        const want = ending ? S.prevYaw : Math.PI;
+        const want = ending ? S.prevYaw : (this.camYaw || 0) + Math.PI;
         let dY = want - p.yaw;
         dY = Math.atan2(Math.sin(dY), Math.cos(dY));
         p.yaw += dY * Math.min(1, dt * (ending ? 12 : 9));
@@ -1397,9 +1400,9 @@ class Game3D {
         }
         if (this.state === 'clear') {
             this.clearAnim -= dt;
-            // 轉身面向鏡頭（鏡頭在 +Z 那一側），從空中慢慢落地
+            // 轉身面向鏡頭（鏡頭跟著轉過，所以是「鏡頭方向＋180°」），從空中慢慢落地
             const p = this.player;
-            let dY = Math.PI - p.yaw;
+            let dY = (this.camYaw || 0) + Math.PI - p.yaw;
             dY = Math.atan2(Math.sin(dY), Math.cos(dY));
             p.yaw += dY * Math.min(1, dt * 7);
             if (p.y > 0) {
@@ -1506,6 +1509,28 @@ class Game3D {
         }
         const mag = Math.hypot(ix, iz);
         if (mag > 1) { ix /= mag; iz /= mag; }
+
+        // 鏡頭會轉到 Q妹背後，所以搖桿方向以「鏡頭面對的方向」為準：
+        // 推著不放時先鎖住參考方向（不然鏡頭一轉、方向又跟著變，會一直繞圈）；
+        // 放開、或改推明顯不同的方向（往後拉除外）才重新對準鏡頭
+        if (mag <= 0.15) { p.inputRefYaw = this.camYaw || 0; p.stickRef = null; }
+        else {
+            const sa = Math.atan2(-ix, -iz);
+            if (p.stickRef === null || p.stickRef === undefined) p.stickRef = sa;
+            else {
+                const dA = Math.abs(Math.atan2(Math.sin(sa - p.stickRef), Math.cos(sa - p.stickRef)));
+                if (dA > 0.8) {
+                    // 方向明顯改變：記下新方向；不是往後拉才重新對準鏡頭（往後拉＝朝鏡頭跑，維持原本的參考）
+                    if (Math.abs(sa) < 1.9) p.inputRefYaw = this.camYaw || 0;
+                    p.stickRef = sa;
+                }
+            }
+        }
+        {
+            const rc = Math.cos(p.inputRefYaw || 0), rs = Math.sin(p.inputRefYaw || 0);
+            const wx = ix * rc + iz * rs, wz = -ix * rs + iz * rc;
+            ix = wx; iz = wz;
+        }
 
         const jumpDown = this.btn.jump || this.keys.Space || this.keys.KeyK;
         const slideDown = this.btn.slide || this.keys.KeyL || this.keys.KeyX || this.keys.ShiftLeft || this.keys.ShiftRight;
@@ -2357,7 +2382,25 @@ class Game3D {
         const bossFight = this.boss && this.boss.aggro && !this.boss.dead;
         const portrait = window.innerHeight > window.innerWidth * 1.05;
 
+        // 鏡頭跟著轉到 Q妹背後：只在她跑動時跟（停下來就不轉，閃一下停住不會整個畫面轉到旁邊）；
+        // 短暫閃躲（不到 0.25 秒）也先不轉，免得畫面一直晃；頭目戰一律跟著；特寫時鏡頭方向固定
+        if (this.camYaw === undefined) this.camYaw = 0;
+        const movingNow = Math.hypot(p.vx, p.vz) > 1.5;
+        if (!isClear && !this.equipShow && (movingNow || bossFight)) {
+            let dC = p.yaw - this.camYaw;
+            dC = Math.atan2(Math.sin(dC), Math.cos(dC));
+            const big = Math.abs(dC) > 0.4;
+            this.camFollowT = big ? (this.camFollowT || 0) + dt : 0;
+            const rate = big ? 3.6 * clamp((this.camFollowT - 0.25) / 0.4, 0, 1) : 3.0;
+            this.camYaw += dC * Math.min(1, dt * rate);
+        } else {
+            this.camFollowT = 0;
+        }
+        // 鏡頭在 Q妹背後的方向向量：back＝(cs, cc)、往前＝(-cs, -cc)、往右＝(cc, -cs)
+        const cs = Math.sin(this.camYaw), cc = Math.cos(this.camYaw);
+
         let tx, ty, tz, lx, ly, lz, targetFov = portrait ? 64 : 56;
+        let follow = 0; // 跟拍時鏡頭在背後的距離
         if (isClear) {
             // 過關人物特寫：鏡頭繞到正前方，從半身慢慢推近到臉部
             // （直立手機畫面窄，要退後一點臉才不會被切掉）
@@ -2366,9 +2409,9 @@ class Game3D {
             const dFar = portrait ? 4.6 : 4.0, dNear = portrait ? 2.45 : 2.0;
             const d = dFar + (dNear - dFar) * e;
             const sway = Math.sin(this.t * 0.9) * 0.35;
-            tx = p.x + sway;
+            tx = p.x + cs * d + cc * sway;
             ty = p.y + 1.95 - 0.3 * e;
-            tz = p.z + d;
+            tz = p.z + cc * d - cs * sway;
             lx = p.x;
             ly = p.y + (portrait ? 1.22 : 1.38) + 0.12 * e;
             lz = p.z;
@@ -2378,32 +2421,53 @@ class Game3D {
             const F = EQUIP_FRAME[this.equipShow.kind] || EQUIP_FRAME.tank;
             const d = portrait ? F.dp : F.dl;
             const shift = portrait ? 0 : d * 0.42; // 橫放：人物放左邊，右半邊留給字幕
-            tx = p.x + shift + Math.sin(this.t * 0.9) * 0.25;
+            const off = shift + Math.sin(this.t * 0.9) * 0.25;
+            tx = p.x + cs * d + cc * off;
             ty = p.y + F.ly + F.up;
-            tz = p.z + d;
-            lx = p.x + shift;
+            tz = p.z + cc * d - cs * off;
+            lx = p.x + cc * shift;
             ly = p.y + F.ly;
-            lz = p.z;
+            lz = p.z - cs * shift;
             targetFov = portrait ? 60 : 50;
         } else if (bossFight) {
+            // 頭目戰：Q妹一直面對頭目、鏡頭在她背後，所以頭目永遠在畫面裡
             const b = this.boss;
-            // 頭目繞到背後時，鏡頭拉高拉遠，免得頭目貼在鏡頭前擋住畫面
-            const behind = clamp(b.z - p.z, 0, 12);
-            tx = p.x * 0.55;
-            ty = p.y + (portrait ? 7.2 : 6.0) + behind * 0.45;
-            tz = p.z + (portrait ? 11.4 : 9.8) + behind * 0.55;
-            lx = (p.x + b.x) * 0.45;
+            const D = portrait ? 11.4 : 9.8;
+            tx = p.x + cs * D;
+            ty = p.y + (portrait ? 7.2 : 6.0);
+            tz = p.z + cc * D;
+            lx = (p.x + b.x) * 0.5;
             ly = 2.0;
-            lz = (p.z + b.z) * 0.52;
+            lz = (p.z + b.z) * 0.5;
             targetFov = portrait ? 68 : 60;
+            follow = D;
         } else {
-            tx = p.x * 0.62;
+            const D = portrait ? 10.2 : 8.4;
+            tx = p.x + cs * D;
             ty = p.y + (portrait ? 5.6 : 4.7);
-            tz = p.z + (portrait ? 10.2 : 8.4);
-            lx = p.x * 0.45;
+            tz = p.z + cc * D;
+            lx = p.x - cs * 9.0;
             ly = p.y + 1.8;
-            lz = p.z - 9.0;
+            lz = p.z - cc * 9.0;
             if (p.sliding || p.superT > 0) targetFov += 7;
+            follow = D;
+        }
+        if (follow) {
+            // 轉向側邊時鏡頭別跑進路邊的樹／大樓裡：限制在路旁 3 單位內，被擋住的距離改成拉高
+            const L = this.levelData;
+            const inArena = L && L.arena && p.z < L.arena.zFront + 2.0;
+            const lim = (inArena ? ARENA_W / 2 : ROAD_W / 2) + 3.0;
+            if (Math.abs(tx) > lim) {
+                const over = Math.abs(tx) - lim;
+                tx = Math.sign(tx) * lim;
+                ty += over * 0.2;
+                // 鏡頭被擋得比較近時，看的點也拉近，人物才不會掉出畫面下方
+                const r0 = clamp(Math.hypot(tx - p.x, tz - p.z) / follow, 0.3, 1);
+                const ratio = r0 * r0;
+                lx = p.x + (lx - p.x) * ratio;
+                lz = p.z + (lz - p.z) * ratio;
+                ly = p.y + 1.0 + (ly - p.y - 1.0) * ratio;
+            }
         }
 
         const k = Math.min(1, dt * 7.5);
@@ -2426,7 +2490,7 @@ class Game3D {
         this.camera.lookAt(this.camLook);
 
         // 左右閃避微微傾角
-        const targetRoll = clamp(-p.vx * 0.0028, -0.045, 0.045);
+        const targetRoll = clamp(-(p.vx * cc - p.vz * cs) * 0.0028, -0.045, 0.045); // 依鏡頭左右方向的速度傾斜
         this.camRoll += (targetRoll - this.camRoll) * Math.min(1, dt * 8);
         this.camera.rotation.z += this.camRoll;
 
