@@ -306,11 +306,23 @@ html, body {
     padding: 14px 18px;
     background: linear-gradient(90deg, transparent, rgba(14, 16, 36, 0.84) 18%, rgba(14, 16, 36, 0.84) 82%, transparent);
 }
+/* 拿到裝備特寫時按鈕先變透明（不隱藏，手指還按著才不會卡住） */
+#touch-ui.cine { opacity: 0; transition: opacity 0.25s; }
 /* 過關人物特寫時移到下方，不蓋住臉 */
 #stage-banner.low {
     top: auto;
     bottom: calc(5% + env(safe-area-inset-bottom, 0px));
 }
+/* 橫放拿到裝備特寫：人物在左邊、字放右半邊 */
+#stage-banner.side {
+    top: 50%;
+    bottom: auto;
+    left: 46%;
+    right: 0;
+    transform: translateY(-50%);
+    background: linear-gradient(90deg, transparent, rgba(14, 16, 36, 0.84) 14%, rgba(14, 16, 36, 0.84));
+}
+#stage-banner.side #banner-title { font-size: clamp(22px, 3.6vw, 38px); }
 #banner-title {
     font-size: clamp(24px, 6.2vw, 44px);
     font-weight: 900;

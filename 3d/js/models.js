@@ -622,6 +622,8 @@ export function createQGirl() {
         root, rig, bodyGroup, headGroup, armL, armR, legL, legR, longHair,
         twinL: lockL, twinR: lockR, // 會隨跑步擺動的那兩撮頭髮（依造型切換）
         chargeOrb, wingsGroup, wingL, wingR, auraRing, auraShell, superSpikes, bottleGroup,
+        // 拿到裝備特寫時要「蹦」出來的部位
+        gearParts: { ARMOR: [equipArmor], HELMET: [equipHelmet], GLOVES: [equipGlove], BOOTS: [legL.bootWing, legR.bootWing] },
         get style() { return _style; },
         setStyle(s) {
             _style = s === 'classic' ? 'classic' : 'photo';
