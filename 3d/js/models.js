@@ -434,6 +434,12 @@ export function createQGirl() {
     backHair.position.set(0, 0.01, 0.02);
     headGroup.add(backHair);
 
+    // ===== 兩種人物造型（可在選單切換）=====
+    // photo：依照片的長直髮＋齊瀏海＋胸前髮絲；classic：原版雙馬尾＋黃色緞帶
+    const photoHair = new THREE.Group();
+    const classicHair = new THREE.Group();
+    headGroup.add(photoHair, classicHair);
+
     // 長直髮：從後腦一路垂到背中間，髮尾一撮一撮
     const longHair = new THREE.Group();
     const longBack = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.52, 0.95, 18, 1, true, -Math.PI * 0.4, Math.PI * 0.8), hairMat);
@@ -446,28 +452,28 @@ export function createQGirl() {
         tip.rotation.x = Math.PI;
         longHair.add(tip);
     }
-    headGroup.add(longHair);
+    photoHair.add(longHair);
 
     // 齊瀏海：一片貼著額頭的弧面＋下緣小髮束，停在眉毛上面
     const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.505, 16, 5, Math.PI * 1.2, Math.PI * 0.6, Math.PI * 0.12, Math.PI * 0.27), hairMat);
     fringe.position.y = 0.02;
-    headGroup.add(fringe);
+    photoHair.add(fringe);
     for (let i = -4; i <= 4; i++) {
         const phi = Math.PI * (1.5 + i * 0.052);
         const bang = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.1, 5), hairMat);
         bang.position.set(-Math.cos(phi) * 0.472, 0.165, Math.sin(phi) * 0.472);
         bang.rotation.y = -(phi - Math.PI * 1.5);
         bang.rotation.x = Math.PI + 0.22;
-        headGroup.add(bang);
+        photoHair.add(bang);
     }
     // 黃色小髮夾（點綴）
     const clip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.05), ribbonMat);
     clip.position.set(0.3, 0.27, -0.36);
     clip.rotation.set(0.6, -0.5, 0.35);
     addOutline(clip, 1.15);
-    headGroup.add(clip);
+    photoHair.add(clip);
 
-    // 兩側垂到胸前的長髮絲（沿用 twinL/twinR 名稱，跑步時會擺動）
+    // 兩側垂到胸前的長髮絲（跑步時會擺動）
     const makeFrontLock = (sx) => {
         const pivot = new THREE.Group();
         pivot.position.set(sx * 0.41, -0.02, -0.14);
@@ -478,9 +484,40 @@ export function createQGirl() {
         pivot.add(lock);
         return pivot;
     };
-    const twinL = makeFrontLock(-1);
-    const twinR = makeFrontLock(1);
-    headGroup.add(twinL, twinR);
+    const lockL = makeFrontLock(-1);
+    const lockR = makeFrontLock(1);
+    photoHair.add(lockL, lockR);
+
+    // ---- 原版：尖尖瀏海＋動態雙馬尾（黃色緞帶）----
+    for (let i = -2; i <= 2; i++) {
+        const bang = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 6), hairMat);
+        bang.position.set(i * 0.12, 0.24, -0.42 + Math.abs(i) * 0.04);
+        bang.rotation.x = Math.PI + 0.18;
+        bang.rotation.z = -i * 0.1;
+        classicHair.add(bang);
+    }
+    const makeTwinTail = (sx) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(sx * 0.46, 0.12, 0.12);
+        const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.045, 6, 10), ribbonMat);
+        ribbon.rotation.y = Math.PI / 2;
+        pivot.add(ribbon);
+        const tail1 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), hairMat);
+        tail1.scale.set(0.85, 1.45, 0.9);
+        tail1.position.set(sx * 0.16, -0.22, 0.08);
+        tail1.rotation.z = sx * 0.35;
+        addOutline(tail1, 1.08);
+        pivot.add(tail1);
+        const tail2 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8), hairMat);
+        tail2.position.set(sx * 0.26, -0.52, 0.14);
+        tail2.rotation.z = Math.PI + sx * 0.25;
+        addOutline(tail2, 1.08);
+        pivot.add(tail2);
+        return pivot;
+    };
+    const tailL = makeTwinTail(-1);
+    const tailR = makeTwinTail(1);
+    classicHair.add(tailL, tailR);
 
     // 超級Q妹沖天金髮
     const superSpikes = new THREE.Group();
@@ -577,9 +614,25 @@ export function createQGirl() {
         bottleCapMat.color.setHex(_isSuper ? 0xFFD400 : wp.bottleHex);
     }
 
-    return {
-        root, rig, bodyGroup, headGroup, armL, armR, legL, legR, twinL, twinR, longHair,
+    let _style = 'photo';
+    // 原版人物的平常表情用原本的臉（其他表情兩版共用）
+    const faceKey = (expr) => (_style === 'classic' && expr === 'happy') ? 'classicHappy' : expr;
+
+    const api = {
+        root, rig, bodyGroup, headGroup, armL, armR, legL, legR, longHair,
+        twinL: lockL, twinR: lockR, // 會隨跑步擺動的那兩撮頭髮（依造型切換）
         chargeOrb, wingsGroup, wingL, wingR, auraRing, auraShell, superSpikes, bottleGroup,
+        get style() { return _style; },
+        setStyle(s) {
+            _style = s === 'classic' ? 'classic' : 'photo';
+            const classic = _style === 'classic';
+            photoHair.visible = !classic;
+            classicHair.visible = classic;
+            api.twinL = classic ? tailL : lockL;
+            api.twinR = classic ? tailR : lockR;
+            faceMat.map = getQGirlFaceTexture(faceKey(_curExpr));
+            faceMat.needsUpdate = true;
+        },
         setWeapon(id) { _curWeapon = id; applyColors(); },
         setSuper(on) {
             _isSuper = !!on;
@@ -601,10 +654,12 @@ export function createQGirl() {
         setExpression(expr) {
             if (_curExpr === expr) return;
             _curExpr = expr;
-            faceMat.map = getQGirlFaceTexture(expr);
+            faceMat.map = getQGirlFaceTexture(faceKey(expr));
             faceMat.needsUpdate = true;
         }
     };
+    api.setStyle('photo');
+    return api;
 }
 
 // ---------- 5. 六種經典敵人 3D 動漫模型 ----------

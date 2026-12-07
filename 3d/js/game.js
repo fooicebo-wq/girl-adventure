@@ -15,7 +15,7 @@ import {
     createQGirl, createEnemyModel, createBossModel, createDadModel,
     createHeartMesh, createCapsuleMesh, createCheckpointFlag, createGoalPortal,
     createDropShadow, createAnimeSkyDome, buildStageScenery
-} from './models.js?v=20261207b';
+} from './models.js?v=20261207c';
 
 const CHARGE_LV1 = 0.55;  // 秒
 const CHARGE_LV2 = 1.25;  // 秒
@@ -71,6 +71,7 @@ class Game3D {
 
         // 玩家狀態與 3D 模型
         this.qgirl = createQGirl();
+        this.qgirl.setStyle(Store.get('char', 'photo')); // 人物造型：photo 長髮（照片版）／classic 雙馬尾（原版）
         this.scene.add(this.qgirl.root);
         this.playerShadow = createDropShadow(0.75, 0.45);
         this.scene.add(this.playerShadow);
@@ -152,6 +153,7 @@ class Game3D {
         this.updateMuteBtn();
         this.updateAutoBtn();
         this.updateDiffBtns();
+        this.updateCharBtns();
 
         this.lastTs = performance.now();
         this.loop = this.loop.bind(this);
@@ -2394,6 +2396,21 @@ class Game3D {
         this.updateDiffBtns();
         audio.sfx('select');
     }
+    // 切換人物造型（標題與暫停畫面都能換，馬上生效、會記住）
+    setCharacter(k) {
+        const s = k === 'classic' ? 'classic' : 'photo';
+        this.qgirl.setStyle(s);
+        Store.set('char', s);
+        this.updateCharBtns();
+        audio.sfx('select');
+    }
+    updateCharBtns() {
+        const cur = this.qgirl.style;
+        for (const k of ['photo', 'classic']) for (const s of ['t', 'p']) {
+            const b = document.getElementById(`btn-char-${k}-${s}`);
+            if (b) b.classList.toggle('on', k === cur);
+        }
+    }
     updateDiffBtns() {
         const cur = getDiffKey(), d = getDiff();
         for (const k of ['EASY', 'NORMAL', 'HARD']) for (const s of ['t', 'p']) {
@@ -2530,6 +2547,9 @@ class Game3D {
             for (const s of ['t', 'p']) {
                 tap(`btn-diff-${k.toLowerCase()}-${s}`, () => this.setDifficulty(k));
             }
+        }
+        for (const k of ['photo', 'classic']) {
+            for (const s of ['t', 'p']) tap(`btn-char-${k}-${s}`, () => this.setCharacter(k));
         }
 
         // 鍵盤
