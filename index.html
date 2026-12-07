@@ -109,6 +109,8 @@
         }
         .big-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b8265a, 0 6px 12px rgba(0, 0, 0, 0.45); }
         .big-btn.secondary { background: linear-gradient(#5ec8f0, #2b8fd6); border-color: #e0fbfc; box-shadow: 0 6px 0 #17568a, 0 12px 22px rgba(0, 0, 0, 0.45); }
+        .big-btn.anime3d { background: linear-gradient(#ffd166, #ff8c1a); border-color: #fff6cc; color: #3b1d00; box-shadow: 0 6px 0 #b85800, 0 12px 24px rgba(255, 160, 40, 0.45); }
+        .big-btn.anime3d:active { box-shadow: 0 2px 0 #b85800, 0 6px 12px rgba(255, 160, 40, 0.45); }
 
         /* ---------- 直立手機版面：遊戲畫面貼上緣、操作區在下方拇指範圍 ---------- */
         body.portrait #viewport-wrapper { align-items: flex-start; }
@@ -257,6 +259,7 @@
         <div class="title-lyric" id="lyric">♪ 爸爸好帥～～ ♪</div>
         <button class="big-btn" id="btn-start">▶ 開始遊戲</button>
         <button class="big-btn secondary hidden" id="btn-continue">⏩ 繼續遊戲</button>
+        <button class="big-btn anime3d" id="btn-3d">✨ 3D 動漫追尾進化版</button>
         <button class="mid-btn" id="btn-land2">📱 手機轉橫向模式</button>
         <button class="test-btn" id="btn-soundtest">🔊 測試聲音</button>
         <div class="sound-report hidden" id="sound-report"></div>
@@ -2735,6 +2738,7 @@ class Game {
         document.getElementById('screen-splash').addEventListener('pointerdown', (e) => { e.preventDefault(); this.leaveSplash(); });
         tap('btn-start', () => this.newGame());
         tap('btn-continue', () => this.continueGame());
+        tap('btn-3d', () => { location.href = '3d/'; });
         tap('btn-resume', () => this.resumeGame());
         tap('btn-restart', () => this.beginStage(this.stage));
         tap('btn-home', () => this.goHome());

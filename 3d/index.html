@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Q妹救爸記 3D — 日系動漫追尾進化版</title>
+    <meta name="description" content="Q妹救爸記 3D 日系動漫追尾視角進化版！全十關 3D 動作冒險、賽璐珞動漫風格、四大頭目戰，喊「爸爸好帥」變身超級Q妹在空中飛翔！">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#0d1324">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta property="og:title" content="Q妹救爸記 3D — 日系動漫追尾進化版">
+    <meta property="og:description" content="3D 日系動漫追尾視角進化版！Q妹出發去救爸爸，喊「爸爸好帥」變身超級Q妹！">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="viewport-wrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 動漫速度線與全螢幕閃光 -->
+    <div id="speed-lines"></div>
+    <div id="flash-overlay"></div>
+
+    <!-- 3D 投影特效層（鎖定準星、對話氣泡、傷害飄字） -->
+    <div id="fx-layer">
+        <div id="lock-reticle" class="hidden"></div>
+        <div id="speech-bubble" class="hidden"></div>
+    </div>
+
+    <!-- 戰鬥 HUD -->
+    <div id="hud" class="hidden">
+        <div class="hud-card">
+            <div class="hud-stage-line" id="hud-stage">STAGE 1/10 初生綠地</div>
+            <div class="hud-prog-wrap">
+                <div class="hud-bar-bg"><div id="hud-prog-fill"></div></div>
+                <span id="hud-prog-icon">🏁</span>
+            </div>
+            <div class="hud-hp-row">
+                <span class="hud-hp-label">HP</span>
+                <div class="hud-hp-bg"><div id="hud-hp-fill"></div></div>
+                <span id="hud-hp-txt">28/28</span>
+            </div>
+            <div class="hud-meta-row">
+                <span id="hud-weapon">💧 神奇水壺</span>
+                <span id="hud-equip"></span>
+            </div>
+        </div>
+
+        <div class="hud-sub-bar hidden" id="hud-charge">
+            <div class="hud-sub-label" id="hud-charge-txt">集氣中…</div>
+            <div class="hud-sub-track"><div id="hud-charge-fill"></div></div>
+        </div>
+
+        <div class="hud-sub-bar hidden" id="hud-boss">
+            <div class="hud-sub-label" id="hud-boss-name">BOSS</div>
+            <div class="hud-sub-track"><div id="hud-boss-fill"></div></div>
+        </div>
+
+        <div class="hud-sub-bar hidden" id="hud-super">
+            <div class="hud-sub-label" id="hud-super-txt">⚡ 超級Q妹</div>
+            <div class="hud-sub-track"><div id="hud-super-fill"></div></div>
+        </div>
+    </div>
+
+    <!-- 關卡／Boss／過關橫幅 -->
+    <div id="stage-banner" class="hidden">
+        <div id="banner-title"></div>
+        <div id="banner-sub"></div>
+    </div>
+
+    <div id="voice-toast" class="hidden"></div>
+
+    <!-- 觸控操作區 -->
+    <div id="touch-ui" class="hidden">
+        <div class="btn-top-bar">
+            <button class="small-btn mic-btn" id="btn-mic" aria-label="喊爸爸好帥變身">🎤 爸爸好帥</button>
+            <button class="small-btn btn-weapon-toggle" id="btn-weapon">換武器</button>
+            <button class="small-btn" id="btn-auto">🎯 自動</button>
+            <button class="small-btn" id="btn-next">跳關</button>
+            <button class="small-btn" id="btn-reset">重玩</button>
+            <button class="small-btn" id="btn-mute" aria-label="聲音開關">🔊</button>
+            <button class="small-btn" id="btn-pause" aria-label="暫停">⏸</button>
+        </div>
+
+        <!-- 左下：360° 虛擬搖桿 -->
+        <div id="joy-zone" aria-label="移動搖桿">
+            <div class="joy-arrows">
+                <span class="ja-u">▲</span>
+                <span class="ja-d">▼</span>
+                <span class="ja-l">◀</span>
+                <span class="ja-r">▶</span>
+            </div>
+            <div id="joy-knob"></div>
+        </div>
+
+        <!-- 右下：滑行／跳躍／集氣攻擊 -->
+        <div class="action-pad">
+            <button class="v-btn btn-slide" id="btn-slide"><span>滑</span><span class="btn-label">SLIDE</span></button>
+            <button class="v-btn btn-jump" id="btn-jump"><span>跳</span><span class="btn-label">JUMP</span></button>
+            <button class="v-btn btn-shoot" id="btn-shoot"><span>攻擊</span><span class="btn-label">SHOOT</span></button>
+        </div>
+    </div>
+
+    <!-- 開場點擊頁 -->
+    <div class="screen" id="screen-splash">
+        <div class="title-badge">✨ 風格B：3D 日系動漫追尾進化版</div>
+        <h1 class="title-main">Q妹救爸記 3D</h1>
+        <div class="title-tip">爸爸被暗黑魔王抓走了！<br>3D 動漫大冒險，Q妹全速出發救爸爸！</div>
+        <div class="tap-pulse">👆 點一下畫面開始</div>
+    </div>
+
+    <!-- 主選單 -->
+    <div class="screen hidden" id="screen-title">
+        <div class="inapp-hint hidden" id="inapp-hint">
+            <div id="inapp-hint-text">⚠️ 你正在 LINE／FB 內建瀏覽器，建議改用正式瀏覽器遊玩</div>
+            <button class="hint-btn" id="btn-open-browser">🌐 一鍵改用瀏覽器開啟</button>
+        </div>
+        <div class="title-badge">✨ 風格B：3D 日系動漫追尾進化版</div>
+        <div class="title-main">Q妹救爸記 3D</div>
+        <div class="title-lyric">♪ 爸爸好帥～～ ♪</div>
+        <button class="big-btn" id="btn-start">▶ 開始 3D 冒險</button>
+        <button class="big-btn secondary hidden" id="btn-continue">⏩ 繼續遊戲</button>
+        <div class="row-btns">
+            <button class="test-btn" id="btn-soundtest">🔊 測試聲音</button>
+            <button class="test-btn" id="btn-2d-title">🕹️ 回 2D 原版</button>
+        </div>
+        <div class="sound-report hidden" id="sound-report"></div>
+        <div class="diff-row">
+            <span class="diff-label">難易度</span>
+            <button class="diff-btn" id="btn-diff-easy-t">🟢 簡單</button>
+            <button class="diff-btn" id="btn-diff-normal-t">🟡 普通</button>
+            <button class="diff-btn" id="btn-diff-hard-t">🔴 困難</button>
+        </div>
+        <div class="diff-tip" id="diff-tip-t"></div>
+        <div class="title-tip">遊戲中對手機大喊「爸爸好帥」<br>變身金色超級Q妹在 3D 空中飛翔！</div>
+        <div class="title-keys kbd-only">電腦操作：WASD／方向鍵 3D移動　空白鍵／K 跳（二段跳）　J／Z 攻擊（按住集氣）<br>L／X／Shift 滑行衝刺　E 換武器　T 自動射擊　V 喊話變身　P 暫停　1/2/3 難易度</div>
+    </div>
+
+    <!-- 暫停畫面 -->
+    <div class="screen hidden" id="screen-pause">
+        <div class="title-main small">⏸ 暫停中</div>
+        <button class="big-btn" id="btn-resume">▶ 繼續冒險</button>
+        <button class="big-btn secondary" id="btn-restart">↺ 重玩本關</button>
+        <button class="big-btn secondary" id="btn-home">🏠 回 3D 主選單</button>
+        <button class="big-btn classic" id="btn-2d-pause">🕹️ 切換回 2D 原版</button>
+        <div class="diff-row">
+            <span class="diff-label">難易度</span>
+            <button class="diff-btn" id="btn-diff-easy-p">🟢 簡單</button>
+            <button class="diff-btn" id="btn-diff-normal-p">🟡 普通</button>
+            <button class="diff-btn" id="btn-diff-hard-p">🔴 困難</button>
+        </div>
+        <div class="diff-tip" id="diff-tip-p"></div>
+    </div>
+
+    <!-- 全破慶祝畫面 -->
+    <div class="screen hidden" id="screen-win" style="justify-content:flex-start; padding-top:10vh;">
+        <div class="title-main small">🏆 爸爸得救了！</div>
+        <div class="title-tip">3D 版全部十關大通關！<br>「爸爸好帥！最愛爸爸！」💖</div>
+        <button class="big-btn" id="btn-again">↺ 再玩一次</button>
+        <button class="big-btn secondary" id="btn-home2">🏠 回主選單</button>
+    </div>
+</div>
+
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
