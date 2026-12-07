@@ -89,15 +89,126 @@ function getQGirlFaceTexture(expr = 'happy') {
     ctx.fillStyle = '#FFE4D2';
     ctx.fillRect(0, 0, 256, 256);
 
-    // 腮紅
-    ctx.fillStyle = 'rgba(255, 118, 152, 0.55)';
-    ctx.beginPath(); ctx.ellipse(76, 156, 22, 13, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(180, 156, 22, 13, 0, 0, Math.PI * 2); ctx.fill();
+    // 腮紅（過關笑臉更紅潤）
+    const big = expr === 'cheer' || expr === 'wink';
+    ctx.fillStyle = big ? 'rgba(255, 105, 140, 0.62)' : 'rgba(255, 118, 152, 0.5)';
+    ctx.beginPath(); ctx.ellipse(66, 162, 23, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(190, 162, 23, 13, 0, 0, Math.PI * 2); ctx.fill();
 
     const eyeCol = expr === 'super' ? '#0F766E' : '#231629';
     const eyeHi = expr === 'super' ? '#6EE7B7' : '#FF77A8';
 
-    if (expr === 'hurt') {
+    // ---- 依照片畫的臉：笑起來瞇成彎月的眼睛、露牙齒的大笑 ----
+    const SKIN = '#FFE4D2';
+    const brows = () => {
+        ctx.strokeStyle = '#3A2418'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(74, 96); ctx.quadraticCurveTo(90, 89, 106, 95); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(150, 95); ctx.quadraticCurveTo(166, 89, 182, 96); ctx.stroke();
+    };
+    const nose = () => {
+        ctx.strokeStyle = '#E2A48C'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(128, 148, 4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    };
+    // 張開的眼睛：深咖啡瞳孔＋大反光，下眼皮往上推＝笑眼
+    const openEye = (ex, sparkle) => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.ellipse(ex, 128, 21, 24, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2A1A14';
+        ctx.beginPath(); ctx.ellipse(ex, 131, 16, 20, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6B4330';
+        ctx.beginPath(); ctx.ellipse(ex, 140, 11, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.arc(ex - 6, 120, sparkle ? 8.5 : 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex + 7, 137, 3.5, 0, Math.PI * 2); ctx.fill();
+        if (sparkle) { ctx.beginPath(); ctx.arc(ex + 5, 117, 3, 0, Math.PI * 2); ctx.fill(); }
+        // 下眼皮往上推（笑眼）
+        ctx.fillStyle = SKIN;
+        ctx.beginPath(); ctx.ellipse(ex, 160, 27, 13, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#E8B49C'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(ex, 168, 24, 1.28 * Math.PI, 1.72 * Math.PI); ctx.stroke();
+        // 上睫毛
+        ctx.strokeStyle = '#1A1026'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(ex, 127, 22, 1.1 * Math.PI, 1.9 * Math.PI); ctx.stroke();
+        ctx.lineWidth = 4;
+        const ox = ex < 128 ? -1 : 1;
+        ctx.beginPath(); ctx.moveTo(ex + ox * 20, 116); ctx.lineTo(ex + ox * 27, 110); ctx.stroke();
+    };
+    // 瞇成彎月的笑眼（^ ^）
+    const smileEye = (ex) => {
+        ctx.strokeStyle = '#2A1A14'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(ex, 140, 18, 1.12 * Math.PI, 1.88 * Math.PI); ctx.stroke();
+        ctx.lineWidth = 4;
+        const ox = ex < 128 ? -1 : 1;
+        ctx.beginPath(); ctx.moveTo(ex + ox * 17, 132); ctx.lineTo(ex + ox * 24, 127); ctx.stroke();
+    };
+    // 露出上排牙齒的大笑嘴（張得越開越興奮）
+    const grin = (w, deep, tongue) => {
+        const l = 128 - w, r = 128 + w, top = 168;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(l, top - 3);
+        ctx.quadraticCurveTo(128, top + 4, r, top - 3);
+        ctx.quadraticCurveTo(r - 2, top + deep, 128, top + deep);
+        ctx.quadraticCurveTo(l + 2, top + deep, l, top - 3);
+        ctx.closePath();
+        ctx.fillStyle = '#8C2B3A'; ctx.fill();
+        ctx.clip();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(l - 2, top - 6, w * 2 + 4, 11);
+        if (tongue) {
+            ctx.fillStyle = '#FF8FA3';
+            ctx.beginPath(); ctx.ellipse(128, top + deep - 2, w * 0.55, deep * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        ctx.strokeStyle = '#6B1F2C'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(l, top - 3);
+        ctx.quadraticCurveTo(128, top + 4, r, top - 3);
+        ctx.quadraticCurveTo(r - 2, top + deep, 128, top + deep);
+        ctx.quadraticCurveTo(l + 2, top + deep, l, top - 3);
+        ctx.stroke();
+    };
+    const star = (x, y, s, col) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x, y - s); ctx.quadraticCurveTo(x, y, x + s, y);
+        ctx.quadraticCurveTo(x, y, x, y + s); ctx.quadraticCurveTo(x, y, x - s, y);
+        ctx.quadraticCurveTo(x, y, x, y - s); ctx.fill();
+    };
+    const blushLines = () => {
+        ctx.strokeStyle = '#FF6F91'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+        for (const bx of [66, 190]) for (const d of [-9, 0, 9]) {
+            ctx.beginPath(); ctx.moveTo(bx + d - 3, 167); ctx.lineTo(bx + d + 3, 157); ctx.stroke();
+        }
+    };
+
+    if (expr === 'cheer') {
+        brows(); nose();
+        smileEye(90); smileEye(166);
+        grin(26, 30, true);
+        blushLines();
+        // 星星放在臉的內側（太靠邊會被兩側頭髮蓋住）
+        star(56, 104, 8, '#FFD84D'); star(200, 100, 7, '#FFD84D'); star(208, 118, 4, '#FFFFFF');
+    } else if (expr === 'wink') {
+        brows(); nose();
+        openEye(90, true); smileEye(166);
+        grin(22, 24, true);
+        blushLines();
+        // 眨眼那邊冒出的小愛心
+        ctx.fillStyle = '#FF5E97';
+        const hx = 196, hy = 104, hs = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy + 6 * hs);
+        ctx.bezierCurveTo(hx, hy - 4 * hs, hx + 14 * hs, hy - 4 * hs, hx + 14 * hs, hy + 5 * hs);
+        ctx.bezierCurveTo(hx + 14 * hs, hy - 4 * hs, hx + 28 * hs, hy - 4 * hs, hx + 28 * hs, hy + 6 * hs);
+        ctx.bezierCurveTo(hx + 28 * hs, hy + 15 * hs, hx + 14 * hs, hy + 21 * hs, hx + 14 * hs, hy + 26 * hs);
+        ctx.bezierCurveTo(hx + 14 * hs, hy + 21 * hs, hx, hy + 15 * hs, hx, hy + 6 * hs);
+        ctx.fill();
+    } else if (expr === 'happy') {
+        brows(); nose();
+        openEye(90, false); openEye(166, false);
+        grin(20, 18, false);
+    } else if (expr === 'hurt') {
         ctx.strokeStyle = '#231629'; ctx.lineWidth = 8; ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(74, 112); ctx.lineTo(106, 128); ctx.lineTo(74, 144);
@@ -306,48 +417,69 @@ export function createQGirl() {
     const faceMesh = new THREE.Mesh(faceGeo, faceMat);
     headGroup.add(faceMesh);
 
-    // 頭髮（包覆頭頂與後腦勺＋瀏海）
-    const hairDome = new THREE.Mesh(new THREE.SphereGeometry(0.495, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+    // 頭髮（依照片：黑色長直髮＋齊瀏海＋兩側髮絲垂到胸前）
+    // 臉在 -Z 方向（phi = 1.5π）；頭髮一律避開臉的正面，臉才不會被蓋住
+    hairMat.side = THREE.DoubleSide;
+    const hairDome = new THREE.Mesh(new THREE.SphereGeometry(0.495, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.36), hairMat);
     hairDome.position.y = 0.04;
     addOutline(hairDome, 1.05);
     headGroup.add(hairDome);
+    // 兩側＋後面往下包，正面留出臉（前方 ±40° 不蓋）
+    const sideHair = new THREE.Mesh(new THREE.SphereGeometry(0.495, 18, 6, Math.PI * 1.72, Math.PI * 1.56, Math.PI * 0.34, Math.PI * 0.32), hairMat);
+    sideHair.position.y = 0.04;
+    headGroup.add(sideHair);
 
-    // 後腦短髮層次（追尾視角最常看到，做得立體飽滿！）
+    // 後腦層次（追尾視角最常看到，做得立體飽滿！）
     const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.49, 16, 12, -Math.PI * 0.15, Math.PI * 1.3, Math.PI * 0.35, Math.PI * 0.45), hairMat);
     backHair.position.set(0, 0.01, 0.02);
     headGroup.add(backHair);
 
-    // 瀏海片
-    for (let i = -2; i <= 2; i++) {
-        const bang = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 6), hairMat);
-        bang.position.set(i * 0.12, 0.24, -0.42 + Math.abs(i) * 0.04);
-        bang.rotation.x = Math.PI + 0.18;
-        bang.rotation.z = -i * 0.1;
+    // 長直髮：從後腦一路垂到背中間，髮尾一撮一撮
+    const longHair = new THREE.Group();
+    const longBack = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.52, 0.95, 18, 1, true, -Math.PI * 0.4, Math.PI * 0.8), hairMat);
+    longBack.position.set(0, -0.42, 0.04);
+    longHair.add(longBack);
+    for (let i = -3; i <= 3; i++) {
+        const a = i * 0.12 * Math.PI;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 5), hairMat);
+        tip.position.set(Math.sin(a) * 0.5, -0.95, 0.04 + Math.cos(a) * 0.5);
+        tip.rotation.x = Math.PI;
+        longHair.add(tip);
+    }
+    headGroup.add(longHair);
+
+    // 齊瀏海：一片貼著額頭的弧面＋下緣小髮束，停在眉毛上面
+    const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.505, 16, 5, Math.PI * 1.2, Math.PI * 0.6, Math.PI * 0.12, Math.PI * 0.27), hairMat);
+    fringe.position.y = 0.02;
+    headGroup.add(fringe);
+    for (let i = -4; i <= 4; i++) {
+        const phi = Math.PI * (1.5 + i * 0.052);
+        const bang = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.1, 5), hairMat);
+        bang.position.set(-Math.cos(phi) * 0.472, 0.165, Math.sin(phi) * 0.472);
+        bang.rotation.y = -(phi - Math.PI * 1.5);
+        bang.rotation.x = Math.PI + 0.22;
         headGroup.add(bang);
     }
+    // 黃色小髮夾（點綴）
+    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.05), ribbonMat);
+    clip.position.set(0.3, 0.27, -0.36);
+    clip.rotation.set(0.6, -0.5, 0.35);
+    addOutline(clip, 1.15);
+    headGroup.add(clip);
 
-    // 動態雙馬尾（追尾視角超靈動！）
-    const makeTwinTail = (sx) => {
+    // 兩側垂到胸前的長髮絲（沿用 twinL/twinR 名稱，跑步時會擺動）
+    const makeFrontLock = (sx) => {
         const pivot = new THREE.Group();
-        pivot.position.set(sx * 0.46, 0.12, 0.12);
-        const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.045, 6, 10), ribbonMat);
-        ribbon.rotation.y = Math.PI / 2;
-        pivot.add(ribbon);
-        const tail1 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), hairMat);
-        tail1.scale.set(0.85, 1.45, 0.9);
-        tail1.position.set(sx * 0.16, -0.22, 0.08);
-        tail1.rotation.z = sx * 0.35;
-        addOutline(tail1, 1.08);
-        pivot.add(tail1);
-        const tail2 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8), hairMat);
-        tail2.position.set(sx * 0.26, -0.52, 0.14);
-        tail2.rotation.z = Math.PI + sx * 0.25;
-        addOutline(tail2, 1.08);
-        pivot.add(tail2);
+        pivot.position.set(sx * 0.41, -0.02, -0.14);
+        const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.5, 4, 8), hairMat);
+        lock.position.set(sx * 0.03, -0.33, -0.03);
+        lock.rotation.z = sx * 0.06;
+        addOutline(lock, 1.1);
+        pivot.add(lock);
         return pivot;
     };
-    const twinL = makeTwinTail(-1);
-    const twinR = makeTwinTail(1);
+    const twinL = makeFrontLock(-1);
+    const twinR = makeFrontLock(1);
     headGroup.add(twinL, twinR);
 
     // 超級Q妹沖天金髮
@@ -373,15 +505,16 @@ export function createQGirl() {
 
     // 裝備：勇氣頭盔
     const equipHelmet = new THREE.Group();
-    const helmDome = new THREE.Mesh(new THREE.SphereGeometry(0.53, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), toonMat(0x4CC9F0, { emissive: 0x0077B6, emissiveIntensity: 0.15 }));
+    // 頭盔只蓋頭頂（原本往下蓋到眼睛，戴上就看不到臉）
+    const helmDome = new THREE.Mesh(new THREE.SphereGeometry(0.53, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.38), toonMat(0x4CC9F0, { emissive: 0x0077B6, emissiveIntensity: 0.15 }));
     helmDome.position.y = 0.05;
     addOutline(helmDome, 1.05);
     const helmCrest = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.28, 4), toonMat(0xFFE66D, { emissive: 0xFFB703, emissiveIntensity: 0.3 }));
     helmCrest.position.set(0, 0.56, -0.18);
     helmCrest.rotation.x = -0.3;
-    const helmBand = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.04, 6, 20), toonMat(0xFFE66D));
+    const helmBand = new THREE.Mesh(new THREE.TorusGeometry(0.495, 0.04, 6, 20), toonMat(0xFFE66D));
     helmBand.rotation.x = Math.PI / 2;
-    helmBand.position.y = 0.12;
+    helmBand.position.y = 0.245;
     equipHelmet.add(helmDome, helmCrest, helmBand);
     equipHelmet.visible = false;
     headGroup.add(equipHelmet);
@@ -445,8 +578,8 @@ export function createQGirl() {
     }
 
     return {
-        root, rig, bodyGroup, headGroup, armL, armR, legL, legR, twinL, twinR,
-        chargeOrb, wingsGroup, wingL, wingR, auraRing, auraShell, superSpikes,
+        root, rig, bodyGroup, headGroup, armL, armR, legL, legR, twinL, twinR, longHair,
+        chargeOrb, wingsGroup, wingL, wingR, auraRing, auraShell, superSpikes, bottleGroup,
         setWeapon(id) { _curWeapon = id; applyColors(); },
         setSuper(on) {
             _isSuper = !!on;

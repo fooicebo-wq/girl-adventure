@@ -15,10 +15,11 @@ import {
     createQGirl, createEnemyModel, createBossModel, createDadModel,
     createHeartMesh, createCapsuleMesh, createCheckpointFlag, createGoalPortal,
     createDropShadow, createAnimeSkyDome, buildStageScenery
-} from './models.js';
+} from './models.js?v=20261207b';
 
 const CHARGE_LV1 = 0.55;  // 秒
 const CHARGE_LV2 = 1.25;  // 秒
+const CLEAR_DUR = 3.8;    // 過關人物特寫秒數
 const SUPER_DUR = 18.0;   // 秒
 const GRAVITY = -36.0;
 const JUMP_VEL = 14.2;
@@ -198,6 +199,7 @@ class Game3D {
         const tEl = document.getElementById('banner-title');
         const sEl = document.getElementById('banner-sub');
         if (!box) return;
+        box.classList.remove('low');
         tEl.textContent = title;
         tEl.style.color = color;
         sEl.textContent = sub;
@@ -353,7 +355,7 @@ class Game3D {
         this.stageAnimItems = sc.animItems;
 
         this.player.x = 0; this.player.y = 0; this.player.z = -10;
-        this.player.yaw = 0; this.player.cheer = false;
+        this.player.yaw = 0; this.player.cheer = false; this.player.closeUp = false;
         this.qgirl.setWeapon('NORMAL');
         this.qgirl.setSuper(false);
         this.qgirl.setEquip(new Set());
@@ -373,6 +375,8 @@ class Game3D {
         this.player.x = -1.3; this.player.y = 0; this.player.z = -12;
         this.player.yaw = Math.PI; // 面向鏡頭！
         this.player.cheer = true;
+        this.player.closeUp = true; // 全破畫面也用過關笑臉（瞇眼大笑、雙手揮舞）
+        this.clearAnim = 0;
         this.player.superT = 0;
         this.qgirl.setSuper(false);
         this.qgirl.setExpression('happy');
@@ -414,7 +418,7 @@ class Game3D {
         p.sliding = false; p.slideT = 0;
         p.maxHp = this.calcMaxHp(); p.hp = p.maxHp;
         p.invT = 0; p.hurtT = 0; p.spinT = 0; p.landT = 0; p.shotT = 0;
-        p.chargeT = 0; p.shotCd = 0; p.superT = 0; p.cheer = false;
+        p.chargeT = 0; p.shotCd = 0; p.superT = 0; p.cheer = false; p.closeUp = false;
         p.lastSafe = { x: 0, y: 0.2, z: -2.0 };
         p.speechT = 0;
 
@@ -826,14 +830,33 @@ class Game3D {
             const score = dz + dx * 1.4;
             if (score < bestScore) { bestScore = score; best = e; }
         };
-        if (this.boss && this.boss.aggro) check(this.boss);
+        // 頭目：不管跑到前面、旁邊還是背後都鎖得到（Q妹會自動轉身打他）
+        const b = this.boss;
+        if (b && b.aggro && !b.dead && b.introT <= 0 && Math.hypot(b.x - p.x, b.z - p.z) < 40) {
+            best = b; bestScore = Math.hypot(b.x - p.x, b.z - p.z) * 0.6;
+        }
         for (const e of this.enemies) check(e);
         return best;
     }
 
+    // 鎖定目標在背後或旁邊時，回傳「要轉幾度」（0＝正前方 -Z）；否則 null
+    aimYawFor(t) {
+        if (!t || t.dead) return null;
+        const p = this.player;
+        const dx = t.x - p.x, dz = t.z - p.z;
+        if (!t.isBoss && dz < -1.5) return null; // 前方的小怪維持原本打法
+        return Math.atan2(-dx, -dz);
+    }
+
     spawnBullet(type, lv, spreadX = 0) {
         const p = this.player;
-        const ox = p.x + 0.45, oy = p.y + (p.sliding ? 0.55 : 1.05), oz = p.z - 0.8;
+        // 目標在背後／旁邊：整組發射方向（含散射、火球拋物線）轉向目標
+        const aim = this.aimYawFor(this.lockTarget);
+        const ca = aim === null ? 1 : Math.cos(aim), sa = aim === null ? 0 : Math.sin(aim);
+        // 把「面向 -Z 時的向量」轉到面向目標（與模型 rotation.y 同一個轉法）
+        const rot = (x, z) => [x * ca + z * sa, -x * sa + z * ca];
+        const [offX, offZ] = rot(0.45, -0.8);
+        const ox = p.x + offX, oy = p.y + (p.sliding ? 0.55 : 1.05), oz = p.z + offZ;
         let vx = spreadX, vy = 0, vz = -28;
         let dmg = 1, r = 0.28, pierce = false, grav = 0, life = 1.35;
 
@@ -859,12 +882,14 @@ class Game3D {
             dmg = 4; r = 0.52; vz = -40; pierce = true;
         }
 
+        if (aim !== null) { const [rx, rz] = rot(vx, vz); vx = rx; vz = rz; }
+
         // 輕微 3D 鎖定導引（讓手機追尾視角超好打中怪！）
         if (this.lockTarget && spreadX === 0 && type !== 'FIRE') {
             const t = this.lockTarget;
             const tx = t.x, ty = t.y + t.h * 0.52, tz = t.z;
             const dist = Math.max(1, Math.hypot(tx - ox, ty - oy, tz - oz));
-            const sp = Math.abs(vz);
+            const sp = Math.hypot(vx, vz); // 轉身後速度分到 vx，不能只看 vz（否則子彈會慢到飛不到）
             vx = ((tx - ox) / dist) * sp;
             vy = ((ty - oy) / dist) * sp;
             vz = ((tz - oz) / dist) * sp;
@@ -1098,16 +1123,31 @@ class Game3D {
     stageClear() {
         if (this.state !== 'playing') return;
         this.state = 'clear';
-        this.clearAnim = 2.6;
+        this.clearAnim = CLEAR_DUR;
         audio.stopMusic(); audio.chargeStop(); voice.stop(); this.hideToast();
-        this.player.chargeT = 0; this.player.cheer = true;
+        const p = this.player;
+        p.chargeT = 0; p.cheer = true; p.closeUp = true; p.sliding = false;
+        // 過關人物特寫：把會擋到臉的東西都收起來（按鈕、準星、對話框、飄字、敵人、彈幕、變身光罩）
+        this.showHUD(false);
+        this.lockTarget = null;
+        this.reticleEl.classList.add('hidden');
+        this.speechEl.classList.add('hidden');
+        p.speechT = 0;
+        this.clearPopups();
+        this.clearEnemyBullets();
+        for (const e of this.enemies) if (e.model && e.model.root) e.model.root.visible = false;
+        this.qgirl.auraShell.visible = false;
+        this.qgirl.auraRing.visible = false;
+        this.qgirl.chargeOrb.visible = false;
         audio.jingle(this.newWeapon ? 'weapon' : 'clear');
         if (this.newWeapon) {
-            this.showBanner('🎉 獲得新絕招！', `【${this.newWeapon}】\n按住攻擊集氣，放開就是超強大招！`, 2.6, '#FFD166');
+            this.showBanner('🎉 獲得新絕招！', `【${this.newWeapon}】\n按住攻擊集氣，放開就是超強大招！`, CLEAR_DUR, '#FFD166');
         } else {
-            this.showBanner('✨ STAGE CLEAR! ✨', `累計擊倒 ${this.kills} 隻怪物`, 2.5, '#FFE66D');
+            this.showBanner('✨ STAGE CLEAR! ✨', `累計擊倒 ${this.kills} 隻怪物`, CLEAR_DUR, '#FFE66D');
             speak(pickLine(CLEAR_LINES));
         }
+        // 橫幅移到畫面下方，不要蓋住臉
+        document.getElementById('stage-banner').classList.add('low');
         this.combo = 0; this.cpZ = null;
         if (this.stage < this.maxStage) this.saveProgress(this.stage + 1);
     }
@@ -1205,6 +1245,15 @@ class Game3D {
         }
         if (this.state === 'clear') {
             this.clearAnim -= dt;
+            // 轉身面向鏡頭（鏡頭在 +Z 那一側），從空中慢慢落地
+            const p = this.player;
+            let dY = Math.PI - p.yaw;
+            dY = Math.atan2(Math.sin(dY), Math.cos(dY));
+            p.yaw += dY * Math.min(1, dt * 7);
+            if (p.y > 0) {
+                const gy = Math.max(0, this.findGroundBelow(p.x, p.y, p.z, 0.45));
+                p.y = Math.max(gy, p.y - dt * 6);
+            }
             this.animateQGirl(dt, false);
             this.updateCamera(dt, true);
             if (this.clearAnim <= 0) {
@@ -1424,12 +1473,19 @@ class Game3D {
         }
         if (p.y < -5.5) { this.onFall(); if (this.state !== 'playing') return; }
 
-        // 角色朝向（平常跑動微轉向，射擊時正面對前方）
-        const desiredYaw = (p.shotT > 0 || p.chargeT > 0.1) ? 0 : (mag > 0.15 ? Math.atan2(-ix, -iz) * 0.42 : 0);
-        p.yaw += (desiredYaw - p.yaw) * Math.min(1, dt * 12);
-
         // --- 3. 軟鎖定與射擊／集氣 ---
         this.lockTarget = this.findLockTarget();
+
+        // 角色朝向：平常跑動微轉向、射擊時面對前方；
+        // 頭目戰一律轉身面對頭目（跑到背後也一樣），小怪在旁邊時射擊才轉過去
+        const aimYaw = this.aimYawFor(this.lockTarget);
+        const shooting = p.shotT > 0 || p.chargeT > 0.1 || shootDown;
+        let desiredYaw;
+        if (aimYaw !== null && (this.lockTarget.isBoss || shooting)) desiredYaw = aimYaw;
+        else desiredYaw = shooting ? 0 : (mag > 0.15 ? Math.atan2(-ix, -iz) * 0.42 : 0);
+        let dYaw = desiredYaw - p.yaw;
+        dYaw = Math.atan2(Math.sin(dYaw), Math.cos(dYaw)); // 走最短的那一邊轉
+        p.yaw += dYaw * Math.min(1, dt * 14);
         const lv1T = p.equip.has('GLOVES') ? CHARGE_LV1 * 0.72 : CHARGE_LV1;
         const lv2T = p.equip.has('GLOVES') ? CHARGE_LV2 * 0.72 : CHARGE_LV2;
         if (p.shotCd > 0) p.shotCd -= dt;
@@ -2017,8 +2073,11 @@ class Game3D {
             this.playerShadow.visible = false;
         }
 
-        // 表情切換
-        if (p.hurtT > 0) q.setExpression('hurt');
+        // 表情切換（過關特寫：瞇眼大笑 → 眨眼比愛心 → 再大笑）
+        if (p.closeUp) {
+            const k = 1 - this.clearAnim / CLEAR_DUR;
+            q.setExpression(k > 0.45 && k < 0.72 ? 'wink' : 'cheer');
+        } else if (p.hurtT > 0) q.setExpression('hurt');
         else if (sup) q.setExpression('super');
         else if (p.chargeT > 0.16 || p.shotT > 0) q.setExpression('battle');
         else q.setExpression('happy');
@@ -2076,6 +2135,18 @@ class Game3D {
         if (p.landT > 0) { const k = p.landT / 0.14; sy = 1 - 0.16 * k; sx = 1 + 0.14 * k; }
         if (p.shotT > 0) armR = -1.25 - p.shotT * 1.4;
 
+        // 過關特寫姿勢：雙手往兩側張開揮舞（伸出頭髮外才看得到、也不擋臉）＋歪頭裝可愛＋小跳步
+        let armLz = 0, armRz = 0, headTilt = 0;
+        q.bottleGroup.visible = !p.closeUp; // 水壺會正對鏡頭變成一大坨，特寫時先收起來
+        if (p.closeUp) {
+            const w = Math.sin(this.t * 9) * 0.32;
+            armL = 0; armR = 0;
+            armLz = -2.0 + w; armRz = 2.0 + w;
+            headTilt = Math.sin(this.t * 2.6) * 0.16;
+            bob = Math.abs(Math.sin(this.t * 5)) * 0.16;
+            leanX = 0; spinX = 0; sy = 1; sx = 1; legA = 0; legB = 0;
+        }
+
         q.rig.position.y = bob;
         q.rig.rotation.x = leanX + spinX;
         q.rig.scale.set(sx, sy, sx);
@@ -2083,6 +2154,9 @@ class Game3D {
         q.legR.pivot.rotation.x = legB;
         q.armL.rotation.x = armL;
         q.armR.rotation.x = armR;
+        q.armL.rotation.z = armLz;
+        q.armR.rotation.z = armRz;
+        q.headGroup.rotation.z = headTilt;
 
         // 雙馬尾彈性擺動（追尾視角超靈動！）
         const sway = (moving ? Math.sin(ph) * 0.24 : Math.sin(this.t * 3.2) * 0.08) + (flying ? 0.35 : 0);
@@ -2098,16 +2172,27 @@ class Game3D {
 
         let tx, ty, tz, lx, ly, lz, targetFov = portrait ? 64 : 56;
         if (isClear) {
-            const a = this.t * 1.8;
-            tx = p.x + Math.sin(a) * 5.2;
-            ty = p.y + 2.4;
-            tz = p.z + Math.cos(a) * 5.2;
-            lx = p.x; ly = p.y + 1.3; lz = p.z;
+            // 過關人物特寫：鏡頭繞到正前方，從半身慢慢推近到臉部
+            // （直立手機畫面窄，要退後一點臉才不會被切掉）
+            const k = clamp(1 - this.clearAnim / CLEAR_DUR, 0, 1);
+            const e = 1 - Math.pow(1 - Math.min(1, k / 0.45), 3);
+            const dFar = portrait ? 4.6 : 4.0, dNear = portrait ? 2.45 : 2.0;
+            const d = dFar + (dNear - dFar) * e;
+            const sway = Math.sin(this.t * 0.9) * 0.35;
+            tx = p.x + sway;
+            ty = p.y + 1.95 - 0.3 * e;
+            tz = p.z + d;
+            lx = p.x;
+            ly = p.y + (portrait ? 1.22 : 1.38) + 0.12 * e;
+            lz = p.z;
+            targetFov = portrait ? 60 : 50;
         } else if (bossFight) {
             const b = this.boss;
+            // 頭目繞到背後時，鏡頭拉高拉遠，免得頭目貼在鏡頭前擋住畫面
+            const behind = clamp(b.z - p.z, 0, 12);
             tx = p.x * 0.55;
-            ty = p.y + (portrait ? 7.2 : 6.0);
-            tz = p.z + (portrait ? 11.4 : 9.8);
+            ty = p.y + (portrait ? 7.2 : 6.0) + behind * 0.45;
+            tz = p.z + (portrait ? 11.4 : 9.8) + behind * 0.55;
             lx = (p.x + b.x) * 0.45;
             ly = 2.0;
             lz = (p.z + b.z) * 0.52;
